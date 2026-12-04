@@ -148,5 +148,12 @@ docker compose exec backend npm test
     - Prezentační vrstva: `src/controllers/order.controller.ts`, `src/controllers/report.controller.ts`.
     - Testy: `tests/unit/order.service.test.ts` (5 unit testů) a `tests/integration/orders.integration.test.ts` (6 integračních testů proti reálnému PostgreSQL v Dockeru).
   - **Upraveno:** `backend/src/domain/types.ts`, `backend/src/routes/index.ts`, `backend/src/app.ts`, `backend/package.json`, `README.md`.
-  - **Aktuální stav:** Kompletní třívrstvý backend (všechny doménové moduly + reporty + unit a PostgreSQL integrační testy) je připraven k sestavení a otestování v Dockeru; zatím necommitnuto.
-  - **Další kroky:** Ověřit build a všechny testy (unit + PostgreSQL integrační) přes `docker compose up --build -d` a `docker compose exec backend npm test`, commitnout & pushnout Fázi B2 a přejít na **Fázi C** (přepojení `frontend/` ze simulace na živé REST API).
+  - **Aktuální stav:** Fáze B2 byla ověřena v Dockeru (22/22 testů včetně 6 integračních proti PostgreSQL) a zapsána v commitu `6f20c07` na GitHub.
+- **2026-12-04 (Fáze C — Přepojení responzivního frontendu na živé REST API)**:
+  - **Upraveno:**
+    - `frontend/index.html` — odstraněna textace k rezervacím, přidán výběr skladu pro každou položku objednávky (multi-warehouse), inline založení zákazníka (bez možnosti mazání), modál pro příjem/inventuru, úprava existujícího produktu (ceník/kategorie/limit), volič měsíce v reportu obratu a tlačítko obnovy dat ze serveru.
+    - `frontend/app.js` — nahrazena lokální `localStorage` simulace za plnou komunikaci s živým REST API (`/api/health`, `/api/warehouses`, `/api/categories`, `/api/products`, `/api/customers`, `/api/orders`, `/api/stock/*`, `/api/movements`, `/api/reports/*`).
+    - `frontend/style.css` — doplněny responzivní styly pro multi-warehouse řádky položek, inline formulář zákazníka, akční skupiny a souhrnnou lištu reportů.
+    - `README.md` — záznam Fáze C v sekci 8.
+  - **Aktuální stav:** Celý end-to-end systém (PostgreSQL 16 + Flyway migrace + třívrstvý Node.js/TypeScript backend + responzivní frontend) je funkční na `http://localhost:3000` přes `docker compose up --build`; změny Fáze C čekají na kontrolu uživatelem a finální commit.
+  - **Další kroky:** Proklikat aplikaci na `http://localhost:3000`, provést commit & push Fáze C a následně případně doplnit finální akademickou dokumentaci (Protokol o zacyklení / Přiznání práce s AI).

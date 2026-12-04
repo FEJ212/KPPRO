@@ -1096,3 +1096,80 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Doplňky pro Fázi C (multi-warehouse objednávky, inline zákazník, akce a reporty) */
+.simulated-item-row {
+  flex-wrap: wrap;
+}
+
+.simulated-item-row .item-product-select {
+  flex: 2.2;
+  min-width: 170px;
+}
+
+.simulated-item-row .item-warehouse-select {
+  flex: 1;
+  min-width: 95px;
+}
+
+.inline-customer-box {
+  background: var(--bg-surface-elevated);
+  border: 1px dashed var(--accent-amber);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.report-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.report-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+}
+
+.report-summary-bar strong {
+  color: var(--accent-amber-light);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+}
+
+.order-item-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.order-item-line:last-child {
+  margin-bottom: 0;
+}
+
+.empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 24px !important;
+}
