@@ -131,5 +131,14 @@ docker compose exec backend npm test
 - **2026-12-04 (Fáze A — Kostra třívrstvého TypeScript backendu)**:
   - **Vytvořeno:** Kompletní kostra v `backend/` (`Dockerfile`, `.dockerignore`, `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/config/env.ts`, `src/domain/errors.ts`, `src/db/pool.ts`, `src/db/transaction.ts`, `src/repositories/health.repository.ts`, `src/services/health.service.ts`, `src/controllers/health.controller.ts`, `src/routes/index.ts`, `src/middleware/errorHandler.ts`, `src/app.ts`, `src/index.ts`) a úvodní unit testy (`backend/tests/unit/health.service.test.ts`, `backend/tests/unit/app.test.ts`).
   - **Upraveno:** `docker-compose.yml` (aktivována služba `backend` se servírováním `frontend/` na portu `3000` a závislostí na `db` healthy + `migrator` completed) a `README.md` (sekce 7 a 8).
-  - **Aktuální stav:** Kostra třívrstvého backendu je připravena k sestavení a otestování přes Docker Compose (`GET /api/health` + statický `frontend/` + `vitest` unit testy). Doménové API endpointy (produkty, zásoby, převodky, zákazníci, objednávky, storno, reporty) jsou dalším krokem (Fáze B).
-  - **Další kroky:** Ověřit build a testy přes `docker compose up --build -d`, `curl http://localhost:3000/api/health` a `docker compose exec backend npm test`, provést commit Fáze A a přejít na Fázi B (doménové moduly a integrační testy).
+  - **Aktuální stav:** Kostra třívrstvého backendu byla sestavena a ověřena v Dockeru (`GET /api/health` 200 OK, 5/5 unit testů); zapsáno v commitu `8f54d65` a pushnuto na GitHub.
+- **2026-12-04 (Fáze B1 — Katalog, zákazníci a transakční skladové operace)**:
+  - **Vytvořeno (`backend/src/`):**
+    - Doménové typy: `domain/types.ts`.
+    - Datová vrstva (`repositories/`): `warehouse.repository.ts`, `category.repository.ts`, `product.repository.ts`, `customer.repository.ts` (záměrně bez `delete()`), `stock.repository.ts` (vč. `SELECT ... FOR UPDATE`), `movement.repository.ts`.
+    - Aplikační vrstva (`services/`): `warehouse.service.ts`, `category.service.ts`, `product.service.ts`, `customer.service.ts`, `stock.service.ts` (příjem, deadlock-safe meziskladová převodka s párovým `transfer_group_id`, inventurní přebytek/manko se zákazem záporného stavu).
+    - Prezentační vrstva (`controllers/`): `warehouse.controller.ts`, `category.controller.ts`, `product.controller.ts`, `customer.controller.ts`, `stock.controller.ts` (Zod validace, bez SQL).
+    - Unit testy: `backend/tests/unit/stock.service.test.ts`.
+  - **Upraveno:** `backend/src/routes/index.ts`, `backend/src/app.ts`, `README.md`.
+  - **Aktuální stav:** Implementovány endpointy `GET /api/warehouses`, `GET/POST /api/categories`, `GET/POST/PATCH /api/products`, `GET/POST /api/customers`, `GET /api/movements`, `POST /api/stock/receipt`, `POST /api/stock/transfer`, `POST /api/stock/inventory`. Čeká na rebuild/test v Dockeru a commit.
+  - **Další kroky:** Ověřit build a testy Fáze B1 v Dockeru, provést commit Fáze B1 a následně implementovat Fázi B2 (multi-warehouse objednávky, storno, reporty a integrační testy proti PostgreSQL).
