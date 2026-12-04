@@ -101,14 +101,14 @@ Minimální požadavek: alespoň 5 entit a 1 vazba M:N. Implementováno je **9 e
 # 1. Příprava lokální konfigurace (jednorázově)
 cp .env.example .env
 
-# 2. Spuštění databáze a automatických Flyway migrací
-docker compose up -d
+# 2. Spuštění databáze, automatických Flyway migrací a backendu (včetně frontendu na portu 3000)
+docker compose up --build -d
 
-# Kontrola logu migrací
-docker compose logs migrator
+# 3. Ověření dostupnosti API a napojení na PostgreSQL
+curl http://localhost:3000/api/health
 
-# Spuštění testů
-# (Bude doplněno po vytvoření backendu)
+# 4. Spuštění testů přímo v Docker kontejneru (bez nutnosti lokálního Node.js)
+docker compose exec backend npm test
 ```
 
 - **Povinné testy**:
@@ -127,5 +127,9 @@ docker compose logs migrator
 - **2026-12-04 (uzavření ADR, Docker Compose a SQL migrace)**:
   - **Upraveno:** `README.md` — uzavřena všechna architektonická rozhodnutí (ADR 1–5), aktualizován datový model (přesun `warehouse_id` na `order_items`, odstranění `reserved_quantity`, kladná množství + `direction` ve `stock_movements`) a vybrán stack (Node.js + TypeScript + `pg` + PostgreSQL 16 + Flyway).
   - **Vytvořeno:** `docker-compose.yml`, `.env.example` (+ lokální `.env` mimo Git), `db/migrations/V1__init_schema.sql` a `db/migrations/V2__seed_synthetic_data.sql`.
-  - **Aktuální stav:** Databázová vrstva v Dockeru (PostgreSQL + Flyway migrace + syntetická seed data) je připravena a ověřena. Backend (`backend/`) zatím není založen a prototyp v `frontend/app.js` je potřeba po implementaci API přepojit ze simulace na reálné endpointy.
-  - **Další kroky:** Založit strukturu třívrstvého TypeScript backendu (`backend/`), napojit službu `backend` do `docker-compose.yml`, implementovat core API (produkty, zásoby, objednávky, storno, převodky, reporty) a testy.
+  - **Git & ověření:** Flyway migrace v1 i v2 úspěšně ověřeny proti PostgreSQL 16 v Dockeru; změny zapsány v commitu `23d7229`.
+- **2026-12-04 (Fáze A — Kostra třívrstvého TypeScript backendu)**:
+  - **Vytvořeno:** Kompletní kostra v `backend/` (`Dockerfile`, `.dockerignore`, `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/config/env.ts`, `src/domain/errors.ts`, `src/db/pool.ts`, `src/db/transaction.ts`, `src/repositories/health.repository.ts`, `src/services/health.service.ts`, `src/controllers/health.controller.ts`, `src/routes/index.ts`, `src/middleware/errorHandler.ts`, `src/app.ts`, `src/index.ts`) a úvodní unit testy (`backend/tests/unit/health.service.test.ts`, `backend/tests/unit/app.test.ts`).
+  - **Upraveno:** `docker-compose.yml` (aktivována služba `backend` se servírováním `frontend/` na portu `3000` a závislostí na `db` healthy + `migrator` completed) a `README.md` (sekce 7 a 8).
+  - **Aktuální stav:** Kostra třívrstvého backendu je připravena k sestavení a otestování přes Docker Compose (`GET /api/health` + statický `frontend/` + `vitest` unit testy). Doménové API endpointy (produkty, zásoby, převodky, zákazníci, objednávky, storno, reporty) jsou dalším krokem (Fáze B).
+  - **Další kroky:** Ověřit build a testy přes `docker compose up --build -d`, `curl http://localhost:3000/api/health` a `docker compose exec backend npm test`, provést commit Fáze A a přejít na Fázi B (doménové moduly a integrační testy).

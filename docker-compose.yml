@@ -33,21 +33,24 @@ services:
     volumes:
       - ./db/migrations:/flyway/sql:ro
 
-  # Služba backend bude aktivována po založení složky backend/ (Node.js + TypeScript)
-  # backend:
-  #   build: ./backend
-  #   container_name: drevenka-backend
-  #   restart: unless-stopped
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #     migrator:
-  #       condition: service_completed_successfully
-  #   environment:
-  #     PORT: ${BACKEND_PORT:-3000}
-  #     DATABASE_URL: postgres://${POSTGRES_USER:-drevenka_app}:${POSTGRES_PASSWORD:-change_me_local_dev}@db:5432/${POSTGRES_DB:-drevenka}
-  #   ports:
-  #     - "${BACKEND_PORT:-3000}:3000"
+  backend:
+    build: ./backend
+    container_name: drevenka-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${BACKEND_PORT:-3000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-drevenka_app}:${POSTGRES_PASSWORD:-change_me_local_dev}@db:5432/${POSTGRES_DB:-drevenka}
+      FRONTEND_DIR: /app/frontend
+    volumes:
+      - ./frontend:/app/frontend:ro
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
 
 volumes:
   pgdata:
