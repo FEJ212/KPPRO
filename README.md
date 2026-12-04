@@ -140,5 +140,13 @@ docker compose exec backend npm test
     - Prezentační vrstva (`controllers/`): `warehouse.controller.ts`, `category.controller.ts`, `product.controller.ts`, `customer.controller.ts`, `stock.controller.ts` (Zod validace, bez SQL).
     - Unit testy: `backend/tests/unit/stock.service.test.ts`.
   - **Upraveno:** `backend/src/routes/index.ts`, `backend/src/app.ts`, `README.md`.
-  - **Aktuální stav:** Implementovány endpointy `GET /api/warehouses`, `GET/POST /api/categories`, `GET/POST/PATCH /api/products`, `GET/POST /api/customers`, `GET /api/movements`, `POST /api/stock/receipt`, `POST /api/stock/transfer`, `POST /api/stock/inventory`. Čeká na rebuild/test v Dockeru a commit.
-  - **Další kroky:** Ověřit build a testy Fáze B1 v Dockeru, provést commit Fáze B1 a následně implementovat Fázi B2 (multi-warehouse objednávky, storno, reporty a integrační testy proti PostgreSQL).
+  - **Aktuální stav:** Fáze B1 byla ověřena v Dockeru (11/11 unit testů, živé endpointy `/api/warehouses` a `/api/products`) a zapsána v commitu `56007c8` na GitHub.
+- **2026-12-04 (Fáze B2 — Multi-warehouse objednávky, storno, reporty a integrační testy)**:
+  - **Vytvořeno (`backend/`):**
+    - Datová vrstva: `src/repositories/order.repository.ts`, `src/repositories/report.repository.ts`.
+    - Aplikační vrstva: `src/services/order.service.ts` (multi-warehouse objednávky s okamžitým odpisem, deadlock-safe zamykáním, fixací historické ceny, přechody stavů `CONFIRMED` → `PAID` → `DISPATCHED` a atomickým stornem s vrácením zásob), `src/services/report.service.ts`.
+    - Prezentační vrstva: `src/controllers/order.controller.ts`, `src/controllers/report.controller.ts`.
+    - Testy: `tests/unit/order.service.test.ts` (5 unit testů) a `tests/integration/orders.integration.test.ts` (6 integračních testů proti reálnému PostgreSQL v Dockeru).
+  - **Upraveno:** `backend/src/domain/types.ts`, `backend/src/routes/index.ts`, `backend/src/app.ts`, `backend/package.json`, `README.md`.
+  - **Aktuální stav:** Kompletní třívrstvý backend (všechny doménové moduly + reporty + unit a PostgreSQL integrační testy) je připraven k sestavení a otestování v Dockeru; zatím necommitnuto.
+  - **Další kroky:** Ověřit build a všechny testy (unit + PostgreSQL integrační) přes `docker compose up --build -d` a `docker compose exec backend npm test`, commitnout & pushnout Fázi B2 a přejít na **Fázi C** (přepojení `frontend/` ze simulace na živé REST API).

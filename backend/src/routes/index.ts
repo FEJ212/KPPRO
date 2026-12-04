@@ -5,6 +5,8 @@ import { CategoryController } from '../controllers/category.controller';
 import { ProductController } from '../controllers/product.controller';
 import { CustomerController } from '../controllers/customer.controller';
 import { StockController } from '../controllers/stock.controller';
+import { OrderController } from '../controllers/order.controller';
+import { ReportController } from '../controllers/report.controller';
 
 export interface ApiRouterDeps {
   healthController: HealthController;
@@ -13,6 +15,8 @@ export interface ApiRouterDeps {
   productController?: ProductController;
   customerController?: CustomerController;
   stockController?: StockController;
+  orderController?: OrderController;
+  reportController?: ReportController;
 }
 
 export function createApiRouter(deps: ApiRouterDeps): Router {
@@ -47,6 +51,19 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     router.post('/stock/receipt', deps.stockController.receive);
     router.post('/stock/transfer', deps.stockController.transfer);
     router.post('/stock/inventory', deps.stockController.inventory);
+  }
+
+  if (deps.orderController) {
+    router.get('/orders', deps.orderController.list);
+    router.get('/orders/:id', deps.orderController.getById);
+    router.post('/orders', deps.orderController.create);
+    router.patch('/orders/:id/status', deps.orderController.updateStatus);
+    router.post('/orders/:id/cancel', deps.orderController.cancel);
+  }
+
+  if (deps.reportController) {
+    router.get('/reports/low-stock', deps.reportController.lowStock);
+    router.get('/reports/monthly-revenue', deps.reportController.monthlyRevenue);
   }
 
   return router;

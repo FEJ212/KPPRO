@@ -19,6 +19,12 @@ import { StockController } from './controllers/stock.controller';
 import { StockService } from './services/stock.service';
 import { StockRepository } from './repositories/stock.repository';
 import { MovementRepository } from './repositories/movement.repository';
+import { OrderController } from './controllers/order.controller';
+import { OrderService } from './services/order.service';
+import { OrderRepository } from './repositories/order.repository';
+import { ReportController } from './controllers/report.controller';
+import { ReportService } from './services/report.service';
+import { ReportRepository } from './repositories/report.repository';
 import { createApiRouter } from './routes';
 import { errorHandler } from './middleware/errorHandler';
 import { getPool } from './db/pool';
@@ -30,6 +36,8 @@ export interface AppDependencies {
   productController?: ProductController;
   customerController?: CustomerController;
   stockController?: StockController;
+  orderController?: OrderController;
+  reportController?: ReportController;
   frontendDir?: string;
 }
 
@@ -38,17 +46,17 @@ export function createApp(deps: AppDependencies = {}): Express {
 
   app.use(express.json());
 
-  // Lazy wiring: pokud volající (např. unit test) předal vlastní controllery,
-  // neinicializujeme DB pool zbytečně.
-  const hasAllCustomControllers =
+  const hasOnlyCustomHealth =
     deps.healthController !== undefined &&
     deps.warehouseController === undefined &&
     deps.categoryController === undefined &&
     deps.productController === undefined &&
     deps.customerController === undefined &&
-    deps.stockController === undefined;
+    deps.stockController === undefined &&
+    deps.orderController === undefined &&
+    deps.reportController === undefined;
 
-  if (hasAllCustomControllers) {
+  if (hasOnlyCustomHealth) {
     app.use('/api', createApiRouter({ healthController: deps.healthController! }));
   } else {
     const pool = getPool();
@@ -59,6 +67,8 @@ export function createApp(deps: AppDependencies = {}): Express {
     const customerRepo = new CustomerRepository(pool);
     const stockRepo = new StockRepository(pool);
     const movementRepo = new MovementRepository(pool);
+    const orderRepo = new OrderRepository(pool);
+    const reportRepo = new ReportRepository(pool);
 
     const healthController =
       deps.healthController ??
@@ -77,6 +87,13 @@ export function createApp(deps: AppDependencies = {}): Express {
     const stockController =
       deps.stockController ??
       new StockController(new StockService(productRepo, warehouseRepo, stockRepo, movementRepo));
+    const orderController =
+      deps.orderController ??
+      new OrderController(
+        new OrderService(orderRepo, customerRepo, productRepo, warehouseRepo, stockRepo, movementRepo)
+      );
+    const reportController =
+      deps.reportController ?? new ReportController(new ReportService(reportRepo));
 
     app.use(
       '/api',
@@ -87,6 +104,8 @@ export function createApp(deps: AppDependencies = {}): Express {
         productController,
         customerController,
         stockController,
+        orderController,
+        reportController,
       })
     );
   }

@@ -86,3 +86,67 @@ export interface StockMovement {
   note: string | null;
   createdAt: string;
 }
+
+export type OrderStatus = 'CONFIRMED' | 'PAID' | 'DISPATCHED' | 'CANCELLED';
+
+export interface OrderItem {
+  id: number;
+  orderId: number;
+  productId: number;
+  productCode?: string;
+  productName?: string;
+  warehouseId: number;
+  warehouseCode?: string;
+  warehouseName?: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface Order {
+  id: number;
+  orderNumber: string;
+  customerId: number;
+  customerName?: string;
+  customerEmail?: string;
+  status: OrderStatus;
+  totalPrice: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderWithItems extends Order {
+  items: OrderItem[];
+}
+
+export interface LowStockReportItem {
+  productId: number;
+  productCode: string;
+  productName: string;
+  minStockLevel: number;
+  warehouseId: number;
+  warehouseCode: string;
+  warehouseName: string;
+  warehouseQuantity: number;
+  totalQuantity: number;
+  otherWarehousesQuantity: number;
+  deficit: number;
+  suggestedAction: 'TRANSFER_FROM_OTHER_WAREHOUSE' | 'REORDER_SUPPLIER';
+}
+
+export interface CategoryRevenueEntry {
+  categoryId: number;
+  categoryName: string;
+  categorySlug: string;
+  orderCount: number;
+  unitsSold: number;
+  revenue: number;
+}
+
+export interface MonthlyRevenueReport {
+  month: string;
+  totalNetRevenue: number;
+  totalOrders: number;
+  note: string;
+  categories: CategoryRevenueEntry[];
+}
