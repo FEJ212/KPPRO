@@ -56,65 +56,76 @@ Aplikace striktně dodržuje **třívrstvou architekturu** se závislostmi jedn�
 
 ## 4. Návrh datového modelu (Entity a vazby)
 
-Minimální požadavek: alespoň 5 entit a 1 vazba M:N.
+Minimální požadavek: alespoň 5 entit a 1 vazba M:N. Implementováno je **9 entit** a **2 vazby M:N** (`product_categories`, `order_items`), spravovaných verzovanými SQL migracemi v `db/migrations/`.
 
-### Navržené entity:
-1. **`Product` (Produkt)**: `id`, `code` (unikátní kód/SKU), `name`, `description`, `purchase_price`, `selling_price`, `min_stock_level`, `is_active`.
-2. **`Category` (Kategorie)**: `id`, `name`, `slug`, `parent_id` (volitelně pro hierarchii).
-3. **`ProductCategory` (Vazební tabulka M:N)**: `product_id`, `category_id`. Umožňuje zařadit tentýž produkt např. do „pro batolata“ i „dárky do 500 Kč“.
-4. **`Warehouse` (Sklad)**: `id`, `code`, `name` (např. HK-HLAVNI, TR-GARAZ), `address`, `is_active`.
-5. **`StockItem` / `WarehouseStock` (Zásoba na skladu)**: `id`, `product_id`, `warehouse_id`, `quantity` (fyzický stav), `reserved_quantity` (rezervováno v rozpracovaných objednávkách). Unikátní klíč: `(product_id, warehouse_id)`.
-6. **`Customer` (Zákazník)**: `id`, `name`, `email`, `phone`, `created_at`.
-7. **`Order` (Objednávka)**: `id`, `order_number`, `customer_id`, `status` (`DRAFT`, `CONFIRMED`, `PAID`, `DISPATCHED`, `CANCELLED`), `warehouse_id` (cílový sklad výdeje), `total_price`, `created_at`.
-8. **`OrderItem` (Položka objednávky - vazba M:N mezi Order a Product)**: `id`, `order_id`, `product_id`, `quantity`, `unit_price` (fixní cena v momentě prodeje).
-9. **`StockMovement` (Skladový pohyb / Audit log)**: `id`, `product_id`, `warehouse_id`, `type` (`INCOMING_RECEIPT`, `OUTGOING_ORDER`, `TRANSFER_OUT`, `TRANSFER_IN`, `INVENTORY_ADJUSTMENT`), `quantity` (+/- kusy), `balance_after`, `reference_order_id`, `note`, `created_at`.
-
----
-
-## 5. Zásadní architektonická rozhodnutí a otevřené body (Kde se návrh láme)
-
-| # | Otevřený problém | Varianta A | Varianta B (Doporučená) | Stav rozhodnutí |
-|---|------------------|------------|-------------------------|-----------------|
-| 1 | **Okamžik odečtení zásob vs. rezervace** | Odečíst ze skladu až při fyzické expedici. *(Riziko: v mezidobí se prodá totéž jinému zákazníkovi).* | **Okamžitá rezervace při vytvoření/potvrzení objednávky**, fyzické odepsání při expedici. Disponibilní množství = `fyzické - rezervované`. Objednávka se odmítne, pokud `žádané > disponibilní`. | **Doporučena B** |
-| 2 | **Objednávka z více skladů naráz** | Povolit rozdělení jedné objednávky na více skladů a expedovat odděleně. *(Komplikuje poštovné a proces).* | **Objednávka se váže k jednomu primárnímu skladu (HK)**. Pokud je zboží v garáži, systém vygeneruje požadavek na meziskladový přesun (převodku), nikoli přímý dílčí závoz. | **K rozhodnutí** |
-| 3 | **Záporný stav a inventurní manka** | Dovolit záporný stav zásob. *(Porušuje striktní zadání klienta i integritu).* | **Striktní zákaz záporného stavu na úrovni DB/aplikace**. Rozdíly v garáži řešit standardním procesem inventury s evidencí manka/přebytku ve `StockMovement`. | **Doporučena B** |
-| 4 | **Varianty produktů (např. barva káči)** | Vlastnost v popisu / JSON atribut u produktu. | **Samostatný produkt pro každou SKU variantu**, s možnou vazbou na rodičovskou skupinu produktů. Zajišťuje nezávislou evidenci zásob na skladech. | **K rozhodnutí** |
-| 5 | **Změna objednávky po zaplacení** | Zákaz jakýchkoliv změn (pouze storno a nová objednávka). | **Řízené storno / úprava položek s automatickým vrácením či doblokováním rezervace** s auditní stopou. | **K rozhodnutí** |
+### Databázové entity (finální schéma):
+1. **`warehouses` (Sklad)**: `id`, `code` (unikátní, např. `HK`, `TR`), `name`, `address`, `is_active`, `created_at`.
+2. **`categories` (Kategorie)**: `id`, `name`, `slug` (unikátní), `parent_id` (volitelně pro hierarchii), `created_at`.
+3. **`products` (Produkt / SKU varianta)**: `id`, `code` (unikátní SKU pro každou variantu včetně barvy), `name`, `description`, `purchase_price` (`>= 0`), `selling_price` (`>= 0`), `min_stock_level` (`>= 0`), `is_active`, `created_at`, `updated_at`.
+4. **`product_categories` (Vazební tabulka M:N)**: `(product_id, category_id)`. Umožňuje zařadit tentýž produkt např. do „Pro batolata“ i „Dárky do 500 Kč“.
+5. **`warehouse_stocks` (Zásoba na skladu)**: `id`, `product_id`, `warehouse_id`, `quantity` (`>= 0`, okamžitý stav bez oddělené rezervace), `updated_at`. Unikátní klíč: `(product_id, warehouse_id)`.
+6. **`customers` (Zákazník)**: `id`, `name`, `email` (unikátní), `phone`, `created_at`. Zákaz mazání zajištěn aplikačně i omezením `ON DELETE RESTRICT`.
+7. **`orders` (Objednávka)**: `id`, `order_number` (unikátní), `customer_id` (`ON DELETE RESTRICT`), `status` (`CONFIRMED`, `PAID`, `DISPATCHED`, `CANCELLED`), `total_price` (`>= 0`), `created_at`, `updated_at`.
+8. **`order_items` (Položka objednávky – vazba M:N + sklad výdeje)**: `id`, `order_id`, `product_id`, `warehouse_id` (umožňuje expedici jedné objednávky z více skladů naráz), `quantity` (`> 0`), `unit_price` (`>= 0`, neměnná historická cena v momentě objednání). Unikátní klíč: `(order_id, product_id, warehouse_id)`.
+9. **`stock_movements` (Skladový pohyb / Audit log)**: `id`, `product_id`, `warehouse_id`, `type` (`INCOMING_RECEIPT`, `OUTGOING_ORDER`, `ORDER_CANCEL_RETURN`, `TRANSFER_OUT`, `TRANSFER_IN`, `INVENTORY_SURPLUS`, `INVENTORY_SHORTAGE`), `direction` (`IN` / `OUT`), `quantity` (`> 0`), `balance_after` (`>= 0`), `reference_order_id`, `transfer_group_id` (UUID pro spárování převodky), `note`, `created_at`.
 
 ---
 
-## 6. Technologický stack (K finálnímu výběru)
+## 5. Zásadní architektonická rozhodnutí (ADR)
 
-- **Backend**: *K rozhodnutí uživatelem* (např. Python FastAPI / Java Spring Boot / C# .NET / Node.js TypeScript).
-- **Databáze**: PostgreSQL (běžící v Docker kontejneru).
-- **Databázové migrace**: Verzované SQL migrace (Alembic / Flyway).
-- **Frontend / UI**: Responzivní webové rozhraní (optimalizované pro mobilní skladníky i desktop administraci).
+| # | Architektonické téma | Zvolené řešení | Dopad do implementace | Stav |
+|---|---|---|---|---|
+| 1 | **Okamžik odečtení zásob** | **Okamžité odečtení při vytvoření objednávky** (bez samostatné rezervační tabulky/sloupce). | `warehouse_stocks` drží pouze `quantity >= 0`. Při vytvoření objednávky se kusy ihned v transakci odečtou a zapíše se `OUTGOING_ORDER`; stav expedice vyjadřuje `orders.status`. | **Rozhodnuto** |
+| 2 | **Objednávka z více skladů naráz** | **Povoleno odesílání z více skladů v rámci jedné objednávky.** | Sloupec `warehouse_id` je umístěn na úrovni položky (`order_items`), nikoli na hlavičce `orders`. Každá položka zná zdrojový sklad pro výdej i případné storno. | **Rozhodnuto** |
+| 3 | **Záporné hodnoty v databázi** | **Striktní zákaz záporných hodnot v celé databázi.** | Všechny stavy, ceny a množství mají DB `CHECK (>= 0)` / `CHECK (> 0)`. `stock_movements` používá `direction ('IN'\|'OUT')` + kladné `quantity`. Souběh se řeší přes `SELECT ... FOR UPDATE`. | **Rozhodnuto** |
+| 4 | **Varianty produktů (např. barvy)** | **Každá varianta je samostatný záznam (SKU) v `products`.** | Nezávislá skladová evidence pro každou barvu/variantu (např. `HRC-001-MOD`, `HRC-001-CER`). | **Rozhodnuto** |
+| 5 | **Změna objednávky po vytvoření** | **Zákaz dodatečných úprav položek — pouze storno nebo nová objednávka.** | Položky i `unit_price` jsou po vzniku neměnné. Storno (`CANCELLED`) v jedné transakci vrátí kusy na příslušné sklady a zapíše pohyb `ORDER_CANCEL_RETURN`. | **Rozhodnuto** |
+
+---
+
+## 6. Technologický stack
+
+- **Backend**: Node.js (22 LTS) + TypeScript + Express + `zod` (třívrstvá architektura: `controllers` → `services` → `repositories`).
+- **Přístup k databázi**: `pg` (`node-postgres`) s explicitními transakcemi a pesimistickým zamykáním (`SELECT ... FOR UPDATE`).
+- **Databáze**: PostgreSQL 16 (`postgres:16-alpine` v Docker kontejneru).
+- **Databázové migrace**: Verzované čisté SQL migrace přes **Flyway** (`flyway/flyway:10-alpine`) v `db/migrations/`.
+- **Frontend / UI**: Responzivní webové rozhraní v `frontend/` (HTML/CSS/JS, optimalizované pro mobilní skladníky i desktop administraci).
+- **Testování**: `Vitest` + `Supertest` (unit testy doménové logiky + integrační testy proti PostgreSQL v Dockeru).
 - **Orchestrace**: `Docker Compose`.
 
 ---
 
-## 7. Spuštění a testování (Cílový stav)
+## 7. Spuštění a testování
 
 ```bash
-# Spuštění celé aplikace včetně databáze
-docker compose up --build
+# 1. Příprava lokální konfigurace (jednorázově)
+cp .env.example .env
+
+# 2. Spuštění databáze a automatických Flyway migrací
+docker compose up -d
+
+# Kontrola logu migrací
+docker compose logs migrator
 
 # Spuštění testů
-# (Bude doplněno po volbě stacku)
+# (Bude doplněno po vytvoření backendu)
 ```
 
 - **Povinné testy**:
-  - Unit testy: validace výpočtu disponibilních zásob, zákaz expedice při nedostatku, fixace prodejní ceny.
-  - Integrační test: transakční zápis objednávky s vytvořením rezervace a zaúčtováním skladového pohybu proti reálné databázi v Dockeru.
+  - Unit testy: validace dostupnosti zásob, zákaz výdeje do mínusu, fixace historické prodejní ceny, výpočet storno návratu.
+  - Integrační test: transakční zápis multi-warehouse objednávky s okamžitým odpisem zásob a zaúčtováním skladového pohybu proti reálné databázi PostgreSQL v Dockeru.
 
 ---
 
 ## 8. Historie změn a protokol rozhodnutí
 
 - **2026-10-23**: Vytvoření úvodního návrhu architektury a specifikace domény Dřevěnka s.r.o. (`README.md`), pravidel spolupráce (`AGENTS.md`) a úvodního responzivního prototypu uživatelského rozhraní (`frontend/index.html`, `frontend/style.css`, `frontend/app.js`).
-- **2026-12-04**:
-  - **Upraveno:** `AGENTS.md` — doplněna sekce *4. Průběžná dokumentace změn (Kontext pro další agenty)* vyžadující evidenci každé změny pro snadné navázání dalších agentů.
-  - **Vytvořeno:** `.gitignore` — ignorování souborů `.env`, lokálních PDF zadání (`PPRO-zadani-*.pdf`), build/cache artefaktů a IDE/OS souborů.
-  - **Konfigurace repozitáře:** Inicializován lokální Git repozitář na větvi `main`, nastavena identita a napojení na vzdálený repozitář GitHub (`git@github.com:FEJ212/KPPRO.git`).
-  - **Aktuální stav:** Připraveno k prvnímu úvodnímu commitu a nahrání na GitHub. Backend, databáze (PostgreSQL + Docker Compose), migrace a testy jsou zatím ve fázi návrhu (otevřený výběr backend stacku a uzavření rozhodnutí v sekci 5).
-  - **Další kroky:** Provést úvodní commit a push na GitHub; následně uzavřít architektonická rozhodnutí (sekce 5) a zvolit technologický stack backendu (sekce 6).
+- **2026-12-04 (úvodní setup & GitHub)**:
+  - **Upraveno:** `AGENTS.md` — doplněna sekce *4. Průběžná dokumentace změn (Kontext pro další agenty)*.
+  - **Vytvořeno:** `.gitignore` — ignorování `.env`, lokálních PDF zadání (`PPRO-zadani-*.pdf`), build/cache a IDE souborů.
+  - **Git:** Proveden úvodní commit `0382bb4` a push na GitHub (`git@github.com:FEJ212/KPPRO.git`).
+- **2026-12-04 (uzavření ADR, Docker Compose a SQL migrace)**:
+  - **Upraveno:** `README.md` — uzavřena všechna architektonická rozhodnutí (ADR 1–5), aktualizován datový model (přesun `warehouse_id` na `order_items`, odstranění `reserved_quantity`, kladná množství + `direction` ve `stock_movements`) a vybrán stack (Node.js + TypeScript + `pg` + PostgreSQL 16 + Flyway).
+  - **Vytvořeno:** `docker-compose.yml`, `.env.example` (+ lokální `.env` mimo Git), `db/migrations/V1__init_schema.sql` a `db/migrations/V2__seed_synthetic_data.sql`.
+  - **Aktuální stav:** Databázová vrstva v Dockeru (PostgreSQL + Flyway migrace + syntetická seed data) je připravena a ověřena. Backend (`backend/`) zatím není založen a prototyp v `frontend/app.js` je potřeba po implementaci API přepojit ze simulace na reálné endpointy.
+  - **Další kroky:** Založit strukturu třívrstvého TypeScript backendu (`backend/`), napojit službu `backend` do `docker-compose.yml`, implementovat core API (produkty, zásoby, objednávky, storno, převodky, reporty) a testy.

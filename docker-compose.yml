@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: drevenka-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-drevenka}
+      POSTGRES_USER: ${POSTGRES_USER:-drevenka_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-drevenka_app} -d ${POSTGRES_DB:-drevenka}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrator:
+    image: flyway/flyway:10-alpine
+    container_name: drevenka-migrator
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - -url=jdbc:postgresql://db:5432/${POSTGRES_DB:-drevenka}
+      - -user=${POSTGRES_USER:-drevenka_app}
+      - -password=${POSTGRES_PASSWORD:-change_me_local_dev}
+      - -locations=filesystem:/flyway/sql
+      - -connectRetries=10
+      - migrate
+    volumes:
+      - ./db/migrations:/flyway/sql:ro
+
+  # Služba backend bude aktivována po založení složky backend/ (Node.js + TypeScript)
+  # backend:
+  #   build: ./backend
+  #   container_name: drevenka-backend
+  #   restart: unless-stopped
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+  #     migrator:
+  #       condition: service_completed_successfully
+  #   environment:
+  #     PORT: ${BACKEND_PORT:-3000}
+  #     DATABASE_URL: postgres://${POSTGRES_USER:-drevenka_app}:${POSTGRES_PASSWORD:-change_me_local_dev}@db:5432/${POSTGRES_DB:-drevenka}
+  #   ports:
+  #     - "${BACKEND_PORT:-3000}:3000"
+
+volumes:
+  pgdata:
