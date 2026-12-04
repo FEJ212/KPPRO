@@ -1,0 +1,39 @@
+# Prostředí a tajné údaje (viz AGENTS.md)
+.env
+.env.*
+!.env.example
+
+# Zadání předmětu (lokální podklady)
+PPRO-zadani-*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+
+# Java / Kotlin / .NET
+target/
+.gradle/
+bin/
+obj/
+
+# Logy a dočasné soubory
+*.log
+*.tmp
+*.swp
+*.swo
+
+# Operační systém a IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

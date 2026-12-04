@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dřevěnka s.r.o. | Skladový systém</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Postranní navigace (Desktop) / Mobilní drawer -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">🪵</div>
+        <div class="brand-info">
+          <h2>Dřevěnka s.r.o.</h2>
+          <span>Skladový systém v1.0</span>
+        </div>
+      </div>
+
+      <div class="warehouse-badge">
+        <span class="pulse-dot"></span>
+        <div class="badge-text">
+          <small>Aktivní sklad</small>
+          <strong id="current-warehouse-label">HK – Hlavní sklad</strong>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="icon">📊</span>
+          <span>Přehled & „Co hoří“</span>
+          <span class="counter-pill danger" id="counter-burn">0</span>
+        </button>
+        <button class="nav-item" data-view="stock">
+          <span class="icon">📦</span>
+          <span>Zásoby a produkty</span>
+        </button>
+        <button class="nav-item" data-view="orders">
+          <span class="icon">🛒</span>
+          <span>Objednávky e-shopu</span>
+          <span class="counter-pill" id="counter-orders">0</span>
+        </button>
+        <button class="nav-item" data-view="transfers">
+          <span class="icon">🔄</span>
+          <span>Převodky mezi sklady</span>
+        </button>
+        <button class="nav-item" data-view="movements">
+          <span class="icon">📜</span>
+          <span>Pohyby (Audit log)</span>
+        </button>
+        <button class="nav-item" data-view="reports">
+          <span class="icon">📈</span>
+          <span>Měsíční obraty</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile">
+          <div class="avatar">PD</div>
+          <div class="user-details">
+            <strong>Petr Doležal</strong>
+            <small>Vedoucí skladu & majitel</small>
+          </div>
+        </div>
+        <button class="btn-text danger-text" id="btn-reset-data" title="Vrátit ukázková data">
+          ↺ Resetovat data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Hlavní obsah -->
+    <main class="main-content">
+      <!-- Horní lišta -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-toggle" id="mobile-toggle" aria-label="Menu">☰</button>
+          <div class="view-title">
+            <h1 id="page-title">Přehled skladu & co hoří</h1>
+            <p id="page-subtitle">Rychlý náhled zásob, kritického zboží a rozpracovaných objednávek</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Filtrování podle skladu -->
+          <div class="warehouse-selector">
+            <label for="warehouse-filter">Zobrazit pro:</label>
+            <select id="warehouse-filter">
+              <option value="ALL">Všechny sklady dohromady</option>
+              <option value="HK" selected>Sklad Hradec Králové (Hlavní)</option>
+              <option value="TR">Garáž Třebechovice (Sezónní)</option>
+            </select>
+          </div>
+
+          <button class="btn btn-primary" id="btn-quick-order">
+            <span class="plus">+</span> Simulovat objednávku
+          </button>
+        </div>
+      </header>
+
+      <!-- Upozorňovací lišta (Toasts) -->
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- OBSAH JEDNOTLIVÝCH ZOBRAZENÍ -->
+
+      <!-- 1. DASHBOARD -->
+      <section id="view-dashboard" class="view-panel active">
+        <!-- KPI Karty -->
+        <div class="kpi-grid">
+          <div class="kpi-card danger-card">
+            <div class="kpi-header">
+              <span>🔥 Kritické položky („Co hoří“)</span>
+              <span class="tag tag-danger">Vyžaduje akci</span>
+            </div>
+            <div class="kpi-value" id="kpi-burn-count">0</div>
+            <div class="kpi-foot">Stav na skladě je pod minimální rezervou</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>📦 Celkem kusů skladem</span>
+              <span class="tag tag-neutral">Fyzický stav</span>
+            </div>
+            <div class="kpi-value" id="kpi-total-stock">0</div>
+            <div class="kpi-foot">Z toho <strong id="kpi-reserved-stock">0</strong> ks rezervováno pro objednávky</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>🛒 Aktivní objednávky</span>
+              <span class="tag tag-warning">K vyřízení</span>
+            </div>
+            <div class="kpi-value" id="kpi-active-orders">0</div>
+            <div class="kpi-foot">Objednávky čekající na vyskladnění a expedici</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>💰 Hodnota zásob (prodejní)</span>
+              <span class="tag tag-success">Ocenění</span>
+            </div>
+            <div class="kpi-value" id="kpi-stock-value">0 Kč</div>
+            <div class="kpi-foot" id="kpi-stock-purchase">Nákupní hodnota: 0 Kč</div>
+          </div>
+        </div>
+
+        <!-- Sekce CO HOŘÍ -->
+        <div class="panel section-burn">
+          <div class="panel-header">
+            <div>
+              <h2>🔥 Položky pod minimální zásobou (Okamžitě řešit)</h2>
+              <p>Zboží, kde fyzická zásoba na zvoleném skladě klesla pod definovaný limit.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-quick-transfer-all">
+              🔄 Vytvořit převodku z garáže pro chybějící
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="table-burn">
+              <thead>
+                <tr>
+                  <th>Kód</th>
+                  <th>Produkt</th>
+                  <th>Sklad HK (Dostupno / Min)</th>
+                  <th>Garáž Třebechovice</th>
+                  <th>Stav</th>
+                  <th>Doporučená akce</th>
+                </tr>
+              </thead>
+              <tbody id="burn-tbody">
+                <!-- Generováno dynamicky -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Rychlý přehled objednávek k expedici -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>📋 Objednávky čekající na expedici</h2>
+              <p>Zboží je zarezervováno v systému. Kliknutím na „Expedovat“ fyzicky odepíšete zásoby.</p>
+            </div>
+            <button class="btn btn-text" data-go-view="orders">Zobrazit všechny objednávky →</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Číslo</th>
+                  <th>Zákazník</th>
+                  <th>Položky</th>
+                  <th>Cena</th>
+                  <th>Výdejní sklad</th>
+                  <th>Stav</th>
+                  <th>Akce</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-orders-tbody">
+                <!-- Generováno dynamicky -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ZÁSOBY A PRODUKTY -->
+      <section id="view-stock" class="view-panel">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="search-filter-bar">
+              <input type="text" id="product-search" placeholder="Hledat produkt podle kódu, názvu..." class="search-input">
+              <select id="category-filter" class="select-input">
+                <option value="ALL">Všechny kategorie (M:N)</option>
+                <!-- Dynamicky -->
+              </select>
+            </div>
+            <button class="btn btn-secondary" id="btn-add-product-modal">
+              + Nový produkt
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="table-products">
+              <thead>
+                <tr>
+                  <th>Kód</th>
+                  <th>Název produktu</th>
+                  <th>Kategorie (M:N)</th>
+                  <th>Sklad HK</th>
+                  <th>Garáž Třeb.</th>
+                  <th>Disponibilní (HK)</th>
+                  <th>Min. limit</th>
+                  <th>Cena (bez DPH / Prodej)</th>
+                  <th>Akce</th>
+                </tr>
+              </thead>
+              <tbody id="products-tbody">
+                <!-- Dynamicky -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. OBJEDNÁVKY A SIMULÁTOR -->
+      <section id="view-orders" class="view-panel">
+        <div class="split-view">
+          <!-- Levý panel: Simulátor nové objednávky z e-shopu -->
+          <div class="panel simulator-panel">
+            <div class="panel-header highlight-header">
+              <div>
+                <h2>⚡ Simulátor objednávky z e-shopu</h2>
+                <p>Ověření klíčového pravidla: <strong>Odmítnutí objednávky, na kterou nejsou zásoby!</strong></p>
+              </div>
+            </div>
+
+            <form id="order-simulator-form" class="form-grid">
+              <div class="form-group">
+                <label for="order-customer">Zákazník</label>
+                <select id="order-customer" required>
+                  <option value="1">Jana Králová (jana.kralova@seznam.cz)</option>
+                  <option value="2">Tomáš Dvořák (tomas.dvorak@gmail.com)</option>
+                  <option value="3">Mateřská škola Pastelka (reditelka@mspastelka.cz)</option>
+                  <option value="NEW">+ Přidat nového zákazníka</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="order-warehouse">Výdejní sklad</label>
+                <select id="order-warehouse" required>
+                  <option value="HK">Sklad Hradec Králové (Hlavní)</option>
+                  <option value="TR">Garáž Třebechovice</option>
+                </select>
+              </div>
+
+              <div class="order-items-box">
+                <label>Položky objednávky</label>
+                <div id="simulated-items-list">
+                  <!-- Řádky položek -->
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-order-item">
+                  + Přidat další položku
+                </button>
+              </div>
+
+              <!-- Živé ověření dostupnosti -->
+              <div class="validation-status-box" id="stock-check-result">
+                <div class="status-indicator ready">
+                  <span class="status-icon">✓</span>
+                  <div>
+                    <strong>Zásoby jsou v pořádku</strong>
+                    <p>Všechny položky jsou na zvoleném skladě okamžitě dostupné k rezervaci.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="order-total-summary">
+                <span>Celková částka:</span>
+                <strong id="simulated-total-price">0 Kč</strong>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="btn-submit-order">
+                🛒 Potvrdit objednávku (Vytvořit rezervaci)
+              </button>
+            </form>
+          </div>
+
+          <!-- Pravý panel: Seznam všech objednávek -->
+          <div class="panel orders-list-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Seznam objednávek e-shopu</h2>
+                <p>Přehled všech zapsaných a vyřízených objednávek</p>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Číslo</th>
+                    <th>Zákazník</th>
+                    <th>Položky</th>
+                    <th>Cena</th>
+                    <th>Sklad</th>
+                    <th>Stav</th>
+                    <th>Akce</th>
+                  </tr>
+                </thead>
+                <tbody id="all-orders-tbody">
+                  <!-- Dynamicky -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PŘEVODKY MEZI SKLADY -->
+      <section id="view-transfers" class="view-panel">
+        <div class="split-view">
+          <!-- Formulář na novou převodku -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>🔄 Nová převodka (Meziskladový přesun)</h2>
+                <p>Přesun zboží mezi garáží v Třebechovicích a hlavním skladem v HK</p>
+              </div>
+            </div>
+
+            <form id="transfer-form" class="form-grid">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="transfer-from">Ze skladu (Odkud)</label>
+                  <select id="transfer-from" required>
+                    <option value="TR" selected>Garáž Třebechovice</option>
+                    <option value="HK">Sklad Hradec Králové</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="transfer-to">Na sklad (Kam)</label>
+                  <select id="transfer-to" required>
+                    <option value="HK" selected>Sklad Hradec Králové</option>
+                    <option value="TR">Garáž Třebechovice</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="transfer-product">Produkt k převozu</label>
+                <select id="transfer-product" required>
+                  <!-- Dynamicky -->
+                </select>
+              </div>
+
+              <div class="stock-info-pill" id="transfer-stock-available-info">
+                K dispozici na zdrojovém skladě: <strong>0 ks</strong>
+              </div>
+
+              <div class="form-group">
+                <label for="transfer-quantity">Počet kusů k převozu</label>
+                <input type="number" id="transfer-quantity" min="1" value="5" required>
+              </div>
+
+              <div class="form-group">
+                <label for="transfer-note">Poznámka / Důvod převozu</label>
+                <input type="text" id="transfer-note" placeholder="Např. doplnění předvánočních zásob do HK">
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">
+                🚚 Provést a zaúčtovat převodku
+              </button>
+            </form>
+          </div>
+
+          <!-- Seznam uskutečněných převodek -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Historie převodek</h2>
+                <p>Doložitelnost přesunů mezi pobočkami</p>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Čas</th>
+                    <th>Produkt</th>
+                    <th>Množství</th>
+                    <th>Trasa</th>
+                    <th>Poznámka</th>
+                    <th>Provedl</th>
+                  </tr>
+                </thead>
+                <tbody id="transfers-tbody">
+                  <!-- Dynamicky -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. HISTORIE POHYBŮ (AUDIT LOG) -->
+      <section id="view-movements" class="view-panel">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>📜 Auditní stopa skladových pohybů (StockMovement)</h2>
+              <p>Splnění požadavku: <em>„Každá změna stavu zásob musí být dohledatelná. Chci vidět, proč jich je sedmnáct a ne dvacet.“</em></p>
+            </div>
+            <div class="search-filter-bar">
+              <select id="movement-type-filter" class="select-input">
+                <option value="ALL">Všechny typy pohybů</option>
+                <option value="INCOMING_RECEIPT">Příjemka (Naskladnění od výrobce)</option>
+                <option value="OUTGOING_ORDER">Výdejka (Objednávka e-shopu)</option>
+                <option value="TRANSFER_IN">Převodka (Příjem)</option>
+                <option value="TRANSFER_OUT">Převodka (Výdej)</option>
+                <option value="INVENTORY_ADJUSTMENT">Inventurní rozdíl</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="table-movements">
+              <thead>
+                <tr>
+                  <th>Čas pohybu</th>
+                  <th>Typ pohybu</th>
+                  <th>Produkt</th>
+                  <th>Sklad</th>
+                  <th>Změna ks</th>
+                  <th>Zůstatek po pohybu</th>
+                  <th>Reference / Poznámka</th>
+                </tr>
+              </thead>
+              <tbody id="movements-tbody">
+                <!-- Dynamicky -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. MĚSÍČNÍ OBRATY -->
+      <section id="view-reports" class="view-panel">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>📈 Měsíční obrat po kategoriích</h2>
+              <p>Splnění požadavku klienta: <em>„Obrat po kategoriích za měsíc. Klient chce vědět, co ho živí.“</em></p>
+            </div>
+            <div class="tag tag-neutral">Říjen 2026</div>
+          </div>
+
+          <div class="reports-grid" id="category-reports-container">
+            <!-- Dynamicky generované progress bary a statistiky kategorií -->
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODÁL: PŘIDÁNÍ / ÚPRAVA PRODUKTU -->
+  <div class="modal-backdrop" id="product-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-product-title">Nový dřevěný produkt</h3>
+        <button class="modal-close" id="modal-product-close">&times;</button>
+      </div>
+      <form id="product-form" class="modal-body form-grid">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prod-code">Kód produktu (SKU)</label>
+            <input type="text" id="prod-code" required placeholder="např. HRC-007">
+          </div>
+          <div class="form-group">
+            <label for="prod-name">Název produktu</label>
+            <input type="text" id="prod-name" required placeholder="např. Dřevěný vláček">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Kategorie (M:N – vyberte více)</label>
+          <div class="checkbox-group" id="prod-categories-checkboxes">
+            <!-- Dynamicky -->
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prod-price-purchase">Nákupní cena (Kč)</label>
+            <input type="number" id="prod-price-purchase" required min="0" value="120">
+          </div>
+          <div class="form-group">
+            <label for="prod-price-sale">Prodejní cena (Kč)</label>
+            <input type="number" id="prod-price-sale" required min="0" value="290">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prod-stock-hk">Počáteční stav HK (ks)</label>
+            <input type="number" id="prod-stock-hk" required min="0" value="10">
+          </div>
+          <div class="form-group">
+            <label for="prod-stock-tr">Počáteční stav Garáž (ks)</label>
+            <input type="number" id="prod-stock-tr" required min="0" value="0">
+          </div>
+          <div class="form-group">
+            <label for="prod-min-limit">Minimální zásoba (limit)</label>
+            <input type="number" id="prod-min-limit" required min="1" value="5">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="modal-product-cancel">Zrušit</button>
+          <button type="submit" class="btn btn-primary">Uložit produkt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
